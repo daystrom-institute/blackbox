@@ -691,6 +691,17 @@ impl BlackboxServer {
                 pin.authority = orchestration::allocator::PinAuthority::Operator;
             }
         }
+        // A named brofile's provider, model and effort hold unless the
+        // request itself chooses across providers: caller pins refine the
+        // brofile's lane instead of opening every provider to selection.
+        if p.bro.is_some() {
+            allocation_request = orchestration::allocator::pin_brofile_lane(
+                allocation_request,
+                provider,
+                exec_opts.as_ref().and_then(|opts| opts.model.clone()),
+                exec_opts.as_ref().and_then(|opts| opts.effort.clone()),
+            );
+        }
         let coerce_workspace = p.coerce_workspace.unwrap_or(brofile_coerce_workspace);
         // Resolve code-mode: explicit per-dispatch override wins, else the
         // resolved brofile options (before the

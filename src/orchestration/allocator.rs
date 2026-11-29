@@ -1643,55 +1643,68 @@ pub fn with_derived_capability(
 }
 
 impl RuntimeRequest {
-    /// True when the request carries any signal that should drive
-    /// cross-provider allocation: a tier (or tier bounds/ladder), a pool,
-    /// a pin, a preference, a selection policy, or explicit capability
-    /// requirements. A request that lacks all of these is *inert* — it was
-    /// synthesized purely from the `durable` flag and/or
-    /// `derived_capabilities` (e.g. `StructuredOutput` forced by an output
-    /// schema) and expresses no provider preference of its own.
-    pub fn expresses_selection_intent(&self) -> bool {
+    /// True when the request itself asks the allocator to choose among
+    /// providers: a tier (or tier bounds/ladder), a pool, a provider
+    /// preference, a selection policy, or explicit capability requirements.
+    /// A pin alone does not: pinning an account, model or effort refines one
+    /// provider's lane rather than widening the provider set.
+    pub fn chooses_across_providers(&self) -> bool {
         self.tier.is_some()
             || self.tier_ladder.is_some()
             || self.min_tier.is_some()
             || self.max_tier.is_some()
             || self.pool.is_some()
-            || self.pin.is_some()
             || self.prefer.is_some()
             || self.selection_policy.is_some()
             || !self.capabilities.is_empty()
     }
 }
 
-/// Honor a brofile's static provider when its allocation request is inert.
+/// Keep a named brofile's provider when the allocation request does not
+/// choose across providers.
 ///
-/// A brofile with a static `provider` but no `runtime` block still reaches
-/// the allocator as `Some(RuntimeRequest)` whenever a derived capability
-/// (output-schema `StructuredOutput`) or the durable flag forces one into
-/// existence. With no tier/pool/pin, the allocator then free-selects across
-/// `Provider::ALL` and silently overrides the static provider. When the
-/// request expresses no selection intent of its own, seed an artifact-level
-/// pin from the static provider/model/effort so the allocator resolves the
-/// declared provider instead of free-selecting. No-op when the request
-/// already expresses selection intent, or when there is no request at all
-/// (a `None` request never reaches the allocator).
-pub fn pin_static_provider_if_inert(
+/// A brofile with a static `provider` reaches the allocator whenever the
+/// caller adds a pin (account, model or effort), sets `durable`, or a derived
+/// capability forces a request into existence. Without a provider constraint
+/// the allocator would free-select across `Provider::ALL`, where equal scores
+/// fall to the lexically first provider. Seed the brofile's provider into the
+/// pin, and its model and effort where the caller pinned none for that
+/// provider. A request that chooses across providers, or that already pins a
+/// different provider, keeps its own selection. No request stays `None`.
+pub fn pin_brofile_lane(
     runtime: Option<RuntimeRequest>,
     provider: Provider,
     model: Option<String>,
     effort: Option<String>,
 ) -> Option<RuntimeRequest> {
     let mut request = runtime?;
-    if request.expresses_selection_intent() {
+    if request.chooses_across_providers() {
         return Some(request);
     }
-    request.pin = Some(RuntimePin {
-        provider: Some(provider),
+    let pin = request.pin.get_or_insert_with(|| RuntimePin {
+        provider: None,
         account: None,
-        model,
-        effort,
+        model: None,
+        effort: None,
         authority: PinAuthority::Artifact,
     });
+    if pin.provider.is_some_and(|pinned| pinned != provider) {
+        return Some(request);
+    }
+    pin.provider = Some(provider);
+    // A brofile effort belongs to the brofile model: carry it only onto
+    // that model, never onto a model the caller pinned instead.
+    let model_is_brofile_model = match (&pin.model, &model) {
+        (None, _) => {
+            pin.model = model;
+            true
+        }
+        (Some(pinned), Some(brofile_model)) => pinned == brofile_model,
+        (Some(_), None) => false,
+    };
+    if pin.effort.is_none() && model_is_brofile_model {
+        pin.effort = effort;
+    }
     Some(request)
 }
 
@@ -1891,7 +1904,7 @@ mod tests {
             "CODEX_BIN",
             "VIBE_BIN",
             "COPILOT_BIN",
-            "CODEX_BIN",
+            "AGY_BIN",
         ];
         let _restore = EnvRestore::capture(&keys);
         for key in keys {
@@ -2074,11 +2087,11 @@ mod tests {
             // tier/pool/pin of its own — it is inert.
             let inert = with_derived_capability(None, Capability::StructuredOutput);
             assert!(
-                !inert.as_ref().unwrap().expresses_selection_intent(),
-                "derived-only request must be inert"
+                !inert.as_ref().unwrap().chooses_across_providers(),
+                "derived-only request must not choose across providers"
             );
             // The dispatch seam seeds a pin from the brofile's static provider.
-            let request = pin_static_provider_if_inert(
+            let request = pin_brofile_lane(
                 inert,
                 Provider::Codex,
                 Some("gpt-5.5".into()),
@@ -2969,7 +2982,7 @@ mod tests {
     }
 
     #[test]
-    fn pin_static_provider_seeds_pin_for_inert_request() {
+    fn pin_brofile_lane_seeds_pin_for_inert_request() {
         // A request synthesized purely from a derived StructuredOutput
         // capability carries no selection intent → must be pinned to the
         // brofile's static provider instead of free-selecting.
@@ -2977,8 +2990,8 @@ mod tests {
             derived_capabilities: vec![Capability::StructuredOutput],
             ..Default::default()
         };
-        assert!(!inert.expresses_selection_intent());
-        let pinned = pin_static_provider_if_inert(
+        assert!(!inert.chooses_across_providers());
+        let pinned = pin_brofile_lane(
             Some(inert),
             Provider::Codex,
             Some("gpt-5.5".to_string()),
@@ -2998,7 +3011,7 @@ mod tests {
     }
 
     #[test]
-    fn pin_static_provider_noop_when_request_has_selection_intent() {
+    fn pin_brofile_lane_noop_when_request_chooses_across_providers() {
         // A request that already names a tier expresses intent → untouched.
         let tiered = RuntimeRequest {
             tier: Some("premium".to_string()),
@@ -3006,9 +3019,8 @@ mod tests {
             derived_capabilities: vec![Capability::StructuredOutput],
             ..Default::default()
         };
-        assert!(tiered.expresses_selection_intent());
-        let result =
-            pin_static_provider_if_inert(Some(tiered), Provider::Codex, None, None).unwrap();
+        assert!(tiered.chooses_across_providers());
+        let result = pin_brofile_lane(Some(tiered), Provider::Codex, None, None).unwrap();
         assert!(result.pin.is_none(), "tiered request must not be pinned");
 
         // The durable flag alone is NOT selection intent — a durable
@@ -3018,13 +3030,110 @@ mod tests {
             durable: true,
             ..Default::default()
         };
-        assert!(!durable_only.expresses_selection_intent());
-        let seeded =
-            pin_static_provider_if_inert(Some(durable_only), Provider::Glm, None, None).unwrap();
+        assert!(!durable_only.chooses_across_providers());
+        let seeded = pin_brofile_lane(Some(durable_only), Provider::Glm, None, None).unwrap();
         assert_eq!(seeded.pin.and_then(|p| p.provider), Some(Provider::Glm));
 
         // No request at all stays None (never reaches the allocator).
-        assert!(pin_static_provider_if_inert(None, Provider::Codex, None, None).is_none());
+        assert!(pin_brofile_lane(None, Provider::Codex, None, None).is_none());
+    }
+
+    fn caller_pin(model: Option<&str>, effort: Option<&str>) -> RuntimeRequest {
+        RuntimeRequest {
+            pin: Some(RuntimePin {
+                provider: None,
+                account: Some("yoben".into()),
+                model: model.map(str::to_string),
+                effort: effort.map(str::to_string),
+                authority: PinAuthority::Operator,
+            }),
+            durable: true,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn pin_brofile_lane_keeps_the_brofile_provider_under_caller_pins() {
+        let seeded = pin_brofile_lane(
+            Some(caller_pin(None, Some("high"))),
+            Provider::Codex,
+            Some("gpt-6.2-astra".into()),
+            Some("xhigh".into()),
+        )
+        .unwrap();
+        let pin = seeded.pin.unwrap();
+        assert_eq!(pin.provider, Some(Provider::Codex));
+        assert_eq!(pin.account.as_deref(), Some("yoben"));
+        assert_eq!(pin.model.as_deref(), Some("gpt-6.2-astra"));
+        // The caller's effort wins over the brofile's.
+        assert_eq!(pin.effort.as_deref(), Some("high"));
+        assert_eq!(pin.authority, PinAuthority::Operator);
+    }
+
+    #[test]
+    fn pin_brofile_lane_leaves_brofile_effort_off_a_caller_model() {
+        let seeded = pin_brofile_lane(
+            Some(caller_pin(Some("gpt-5.5"), None)),
+            Provider::Codex,
+            Some("gpt-6.2-astra".into()),
+            Some("xhigh".into()),
+        )
+        .unwrap();
+        let pin = seeded.pin.unwrap();
+        assert_eq!(pin.provider, Some(Provider::Codex));
+        assert_eq!(pin.model.as_deref(), Some("gpt-5.5"));
+        assert_eq!(pin.effort, None);
+    }
+
+    #[test]
+    fn pin_brofile_lane_keeps_a_caller_pinned_provider() {
+        let mut request = caller_pin(None, None);
+        request.pin.as_mut().unwrap().provider = Some(Provider::Glm);
+        let seeded = pin_brofile_lane(
+            Some(request),
+            Provider::Codex,
+            Some("gpt-6.2-astra".into()),
+            Some("xhigh".into()),
+        )
+        .unwrap();
+        let pin = seeded.pin.unwrap();
+        assert_eq!(pin.provider, Some(Provider::Glm));
+        assert_eq!(pin.model, None);
+        assert_eq!(pin.effort, None);
+    }
+
+    #[test]
+    fn brofile_with_caller_pins_allocates_the_brofile_lane_not_a_tie_break() {
+        with_provider_bins(|| {
+            let mut bro_config = BroConfig::default();
+            bro_config
+                .accounts
+                .insert("yoben".into(), Default::default());
+            let ctx = AllocationContext::default();
+
+            // Unseeded, every provider ties and the lexically first wins.
+            let free = allocate(
+                caller_pin(None, Some("high")),
+                &built_in_config(),
+                &bro_config,
+                &ctx,
+            );
+            assert_eq!(free.lane.provider, Provider::Agy, "{:?}", free.trace);
+
+            let request = pin_brofile_lane(
+                Some(caller_pin(None, Some("high"))),
+                Provider::Codex,
+                Some("gpt-6.2-astra".into()),
+                Some("xhigh".into()),
+            )
+            .unwrap();
+            let allocation = allocate(request, &built_in_config(), &bro_config, &ctx);
+            assert!(allocation.trace.error.is_none(), "{:?}", allocation.trace);
+            assert_eq!(allocation.lane.provider, Provider::Codex);
+            assert_eq!(allocation.lane.account.as_deref(), Some("yoben"));
+            assert_eq!(allocation.lane.model.as_deref(), Some("gpt-6.2-astra"));
+            assert_eq!(allocation.lane.effort.as_deref(), Some("high"));
+        });
     }
 
     #[test]

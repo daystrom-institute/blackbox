@@ -8,6 +8,12 @@ out explicitly under `Changed` or `Removed`.
 
 ## Unreleased
 
+- `bro_exec` with a named `bro` plus `pin_account`, `pin_model` or
+  `pin_effort` runs on the brofile's provider, with its model and effort
+  unless pinned. The pins previously opened every provider to selection,
+  where equal scores fell to the alphabetically first provider, so a Codex
+  brofile could land on agy. A tier, pool, provider preference, selection
+  policy or capability requirement still chooses across providers.
 - GLM 5.4 is the GLM provider's default model, with GLM 5.3 kept as the prior
   flagship. The built-in allocator tiers map GLM to `glm-5.3-flash` for
   economy, standard and drone work, and to `glm-5.4` for premium (high) and
