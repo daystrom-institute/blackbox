@@ -61,7 +61,7 @@ try:
  unknown=rpc('tools/call',{'name':'bbox_roadmap','arguments':{}})
  assert unknown.get('error',{}).get('code')==-32601 and 'tool not available on surface' in unknown['error']['message'].lower(),unknown
  rows.append({'tool':'bbox_roadmap','case':'unknown_tool','result_bytes':len(json.dumps(unknown).encode()),'expected_error':True})
- providers=call('bro_providers',{'provider':'glm'}); models=providers['glm']['models']; assert any(m['id']=='glm-5.3-flash' for m in models); assert providers['glm']['defaultModel']=='glm-5.3'; assert isinstance(providers['glm']['peak_usage'],bool); print('Flash catalog and peak advisory PASS',flush=True)
+ providers=call('bro_providers',{'provider':'glm'}); models=providers['glm']['models']; assert any(m['id']=='glm-5.3-flash' for m in models); assert providers['glm']['defaultModel']=='glm-5.4'; assert isinstance(providers['glm']['peak_usage'],bool); print('Flash catalog and peak advisory PASS',flush=True)
  summaries=call('bro_providers',{})
  assert all(isinstance(summaries[p]['peak_usage'],bool) for p in ['glm','deepseek'])
  assert 'peak_usage' not in summaries['codex']

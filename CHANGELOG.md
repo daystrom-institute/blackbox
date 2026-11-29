@@ -8,6 +8,10 @@ out explicitly under `Changed` or `Removed`.
 
 ## Unreleased
 
+- GLM 5.4 is the GLM provider's default model, with GLM 5.3 kept as the prior
+  flagship. The built-in allocator tiers map GLM to `glm-5.3-flash` for
+  economy, standard and drone work, and to `glm-5.4` for premium (high) and
+  deepthink (max), which previously had no GLM entry.
 - A Codex or agy dispatch whose session ended cleanly is no longer reported
   `failed` when the provider process is slow to exit. The process is still
   killed once it outlives the five second exit bound, and the task keeps the

@@ -414,9 +414,16 @@ static CLAUDE_EFFORTS: &[EffortInfo] = &[
 
 static GLM_MODELS: &[ModelInfo] = &[
     ModelInfo {
-        id: "glm-5.3",
+        id: "glm-5.4",
         description: "Z.AI Coding Plan flagship GLM model via Claude Code",
         default: true,
+        efforts: &[],
+        default_effort: None,
+    },
+    ModelInfo {
+        id: "glm-5.3",
+        description: "Prior flagship GLM model via Claude Code",
+        default: false,
         efforts: &[],
         default_effort: None,
     },
@@ -429,7 +436,7 @@ static GLM_MODELS: &[ModelInfo] = &[
     },
     ModelInfo {
         id: "glm-5.2",
-        description: "Prior flagship GLM model via Claude Code",
+        description: "Earlier flagship GLM model via Claude Code",
         default: false,
         efforts: &[],
         default_effort: None,
@@ -1218,17 +1225,19 @@ mod tests {
     }
 
     #[test]
-    fn glm_catalog_exposes_flash_without_changing_the_default() {
+    fn glm_catalog_defaults_to_glm_54_and_keeps_flash_selectable() {
         let models = Provider::Glm.models();
+        assert_eq!(models.iter().filter(|model| model.default).count(), 1);
+        assert_eq!(
+            models.iter().find(|model| model.default).unwrap().id,
+            "glm-5.4"
+        );
+        assert!(models.iter().any(|model| model.id == "glm-5.3"));
         let flash = models
             .iter()
             .find(|model| model.id == "glm-5.3-flash")
             .unwrap();
         assert!(!flash.default);
-        assert_eq!(
-            models.iter().find(|model| model.default).unwrap().id,
-            "glm-5.3"
-        );
         assert!(Provider::Glm.model_efforts(flash.id).contains(&"max"));
     }
 
