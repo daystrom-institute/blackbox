@@ -733,12 +733,29 @@ static KIMI_EFFORTS: &[EffortInfo] = &[
 
 // Codex uses the Codex/ChatGPT catalog's model-keyed effort levels, which
 // differ from the public API. Astra, Sol, and Terra expose `ultra`; Luna
-// stops at `max`. Pre-5.6 models keep their established effort set.
+// stops at `max`. GPT-6.3 Astra adds `persistent` above `ultra`. Pre-5.6
+// models keep their established effort set.
 const CODEX_PRE_56_EFFORTS: &[&str] = &["minimal", "low", "medium", "high", "xhigh"];
 const CODEX_ULTRA_EFFORTS: &[&str] = &["low", "medium", "high", "xhigh", "max", "ultra"];
+const CODEX_PERSISTENT_EFFORTS: &[&str] = &[
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max",
+    "ultra",
+    "persistent",
+];
 const CODEX_LUNA_EFFORTS: &[&str] = &["low", "medium", "high", "xhigh", "max"];
 
 static CODEX_MODELS: &[ModelInfo] = &[
+    ModelInfo {
+        id: "gpt-6.3-astra",
+        description: "GPT-6.3 Astra: most capable and intuitive model",
+        default: false,
+        efforts: CODEX_PERSISTENT_EFFORTS,
+        default_effort: Some("low"),
+    },
     ModelInfo {
         id: "gpt-6.2-sol",
         description: "GPT-6.2 Sol: fast, go-to model for coding and everyday work",
@@ -748,7 +765,7 @@ static CODEX_MODELS: &[ModelInfo] = &[
     },
     ModelInfo {
         id: "gpt-6.2-astra",
-        description: "GPT-6.2 Astra: most capable model for complex coding and professional work",
+        description: "GPT-6.2 Astra: previous generation Astra model for complex coding and professional work",
         default: false,
         efforts: CODEX_ULTRA_EFFORTS,
         default_effort: Some("low"),
@@ -912,6 +929,11 @@ static CODEX_EFFORTS: &[EffortInfo] = &[
     EffortInfo {
         id: "ultra",
         description: "Maximum reasoning with automatic task delegation",
+        default: false,
+    },
+    EffortInfo {
+        id: "persistent",
+        description: "Keeps working on long-running tasks (gpt-6.3-astra)",
         default: false,
     },
 ];
@@ -1095,6 +1117,7 @@ mod tests {
         assert_eq!(default_model.id, "gpt-5.6-sol");
         assert_eq!(models.iter().filter(|m| m.default).count(), 1);
         for slug in [
+            "gpt-6.3-astra",
             "gpt-6.2-sol",
             "gpt-6.2-astra",
             "gpt-6.1-sol",
@@ -1199,6 +1222,36 @@ mod tests {
         // Pre-5.6 models expose neither.
         assert!(!p.model_efforts("gpt-5.5").contains(&"max"));
         assert!(!p.model_efforts("gpt-5.5").contains(&"ultra"));
+    }
+
+    #[test]
+    fn persistent_is_keyed_to_gpt_63_astra() {
+        let p = Provider::Codex;
+        assert_eq!(
+            p.model_efforts("gpt-6.3-astra"),
+            [
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max",
+                "ultra",
+                "persistent"
+            ]
+        );
+        assert_eq!(p.model_default_effort("gpt-6.3-astra"), Some("low"));
+        assert!(
+            p.model_effort_infos("gpt-6.3-astra")
+                .iter()
+                .any(|e| e.id == "persistent")
+        );
+        for model in p.models().iter().filter(|m| m.id != "gpt-6.3-astra") {
+            assert!(
+                !p.model_efforts(model.id).contains(&"persistent"),
+                "{} must not expose persistent",
+                model.id
+            );
+        }
     }
 
     #[test]
