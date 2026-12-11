@@ -13,6 +13,11 @@ out explicitly under `Changed` or `Removed`.
   Worker hosts need Codex CLI 0.177.0 or later to run the model.
 - The Codex default model is `gpt-6.2-sol`, replacing `gpt-5.6-sol`. A Codex
   dispatch with no model pin, brofile model or tier model now runs on it.
+- The built-in allocator tiers map Codex to `gpt-6-luna` at low for economy
+  and drone work (previously `gpt-5.3-codex-spark`), to `gpt-6.2-sol` at
+  medium for standard, and to `gpt-6.3-astra` at high for premium and at max
+  for deepthink (previously `gpt-5.5` at medium, high and xhigh). The default
+  design-doc review brofiles that ran on `gpt-5.5` run on `gpt-6.3-astra`.
 - `bro_exec` with a named `bro` plus `pin_account`, `pin_model` or
   `pin_effort` runs on the brofile's provider, with its model and effort
   unless pinned. The pins previously opened every provider to selection,

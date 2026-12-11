@@ -470,7 +470,7 @@ pub fn built_in_config() -> AllocatorConfig {
     tier(
         "economy",
         vec![
-            (Codex, Some("gpt-5.3-codex-spark"), Some("low"), None),
+            (Codex, Some("gpt-6-luna"), Some("low"), None),
             (Glm, Some("glm-5.3-flash"), Some("low"), None),
             (Deepseek, Some("deepseek-flash"), Some("low"), None),
             (Minimax, Some("MiniMax-M3"), Some("low"), None),
@@ -480,7 +480,7 @@ pub fn built_in_config() -> AllocatorConfig {
     tier(
         "standard",
         vec![
-            (Codex, Some("gpt-5.5"), Some("medium"), None),
+            (Codex, Some("gpt-6.2-sol"), Some("medium"), None),
             (Glm, Some("glm-5.3-flash"), Some("medium"), None),
             (Deepseek, Some("deepseek-flash"), Some("high"), None),
             (Minimax, Some("MiniMax-M3"), Some("medium"), None),
@@ -490,7 +490,7 @@ pub fn built_in_config() -> AllocatorConfig {
     tier(
         "premium",
         vec![
-            (Codex, Some("gpt-5.5"), Some("high"), None),
+            (Codex, Some("gpt-6.3-astra"), Some("high"), None),
             (Glm, Some("glm-5.4"), Some("high"), None),
             (Deepseek, Some("deepseek-flash"), Some("high"), None),
             (Minimax, Some("MiniMax-M3"), Some("high"), None),
@@ -500,7 +500,7 @@ pub fn built_in_config() -> AllocatorConfig {
     tier(
         "deepthink",
         vec![
-            (Codex, Some("gpt-5.5"), Some("xhigh"), None),
+            (Codex, Some("gpt-6.3-astra"), Some("max"), None),
             (Glm, Some("glm-5.4"), Some("max"), None),
             (Deepseek, Some("deepseek-flash"), Some("max"), None),
             (Minimax, Some("MiniMax-M3"), Some("max"), None),
@@ -510,7 +510,7 @@ pub fn built_in_config() -> AllocatorConfig {
     tier(
         "super-el-cheapo-drones",
         vec![
-            (Codex, Some("gpt-5.3-codex-spark"), Some("low"), Some(1.0)),
+            (Codex, Some("gpt-6-luna"), Some("low"), Some(1.0)),
             (Glm, Some("glm-5.3-flash"), Some("low"), Some(0.8)),
             (Deepseek, Some("deepseek-flash"), Some("low"), Some(0.8)),
             (Minimax, Some("MiniMax-M3"), Some("low"), Some(0.8)),
@@ -1959,6 +1959,22 @@ mod tests {
     }
 
     #[test]
+    fn codex_builtin_tiers_use_current_luna_sol_and_astra() {
+        let cfg = built_in_config();
+        for (tier, model, effort) in [
+            ("economy", "gpt-6-luna", "low"),
+            ("standard", "gpt-6.2-sol", "medium"),
+            ("premium", "gpt-6.3-astra", "high"),
+            ("deepthink", "gpt-6.3-astra", "max"),
+            ("super-el-cheapo-drones", "gpt-6-luna", "low"),
+        ] {
+            let entry = &cfg.tiers[tier][&Provider::Codex];
+            assert_eq!(entry.model.as_deref(), Some(model), "{tier}");
+            assert_eq!(entry.effort.as_deref(), Some(effort), "{tier}");
+        }
+    }
+
+    #[test]
     fn glm_builtin_tiers_use_glm_5_models() {
         let cfg = built_in_config();
         for (tier, model, effort) in [
@@ -2073,7 +2089,7 @@ mod tests {
                 allocation.trace.error
             );
             assert_eq!(allocation.lane.provider, Provider::Codex);
-            assert_eq!(allocation.lane.model.as_deref(), Some("gpt-5.5"));
+            assert_eq!(allocation.lane.model.as_deref(), Some("gpt-6.2-sol"));
             assert_eq!(allocation.lane.effort.as_deref(), Some("medium"));
         });
     }

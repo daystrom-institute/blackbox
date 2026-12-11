@@ -456,7 +456,7 @@ codex_high() {
   require_jq
   local prompt="${1:?prompt required}"
   local payload
-  payload="$(jq -cn --arg prompt "$prompt" '{provider:"codex",model:"gpt-5.5",effort:"high",prompt:$prompt}')"
+  payload="$(jq -cn --arg prompt "$prompt" '{provider:"codex",model:"gpt-6.2-sol",effort:"high",prompt:$prompt}')"
   call_tool bro_exec "$payload"
 }
 
