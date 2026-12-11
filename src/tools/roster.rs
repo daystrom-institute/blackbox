@@ -1253,7 +1253,7 @@ mod tests {
                 .iter()
                 .any(|model| model["id"] == "gpt-6-astra")
         );
-        assert_eq!(detail["codex"]["defaultModel"], "gpt-5.6-sol");
+        assert_eq!(detail["codex"]["defaultModel"], "gpt-6.2-sol");
         for local_only in ["bin", "found", "path"] {
             assert!(detail["codex"].get(local_only).is_none());
         }

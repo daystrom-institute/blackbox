@@ -10,8 +10,9 @@ out explicitly under `Changed` or `Removed`.
 
 - Codex accepts `gpt-6.3-astra`, with reasoning levels from `low` through
   `ultra` plus the new `persistent` level, and `low` as its default effort.
-  The Codex default model is unchanged. Worker hosts need Codex CLI 0.177.0
-  or later to run the model.
+  Worker hosts need Codex CLI 0.177.0 or later to run the model.
+- The Codex default model is `gpt-6.2-sol`, replacing `gpt-5.6-sol`. A Codex
+  dispatch with no model pin, brofile model or tier model now runs on it.
 - `bro_exec` with a named `bro` plus `pin_account`, `pin_model` or
   `pin_effort` runs on the brofile's provider, with its model and effort
   unless pinned. The pins previously opened every provider to selection,

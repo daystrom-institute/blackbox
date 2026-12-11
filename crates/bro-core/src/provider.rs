@@ -759,7 +759,7 @@ static CODEX_MODELS: &[ModelInfo] = &[
     ModelInfo {
         id: "gpt-6.2-sol",
         description: "GPT-6.2 Sol: fast, go-to model for coding and everyday work",
-        default: false,
+        default: true,
         efforts: CODEX_ULTRA_EFFORTS,
         default_effort: Some("low"),
     },
@@ -801,7 +801,7 @@ static CODEX_MODELS: &[ModelInfo] = &[
     ModelInfo {
         id: "gpt-5.6-sol",
         description: "GPT-5.6 Sol: frontier agentic coding model (Sol/Terra/Luna tier: frontier)",
-        default: true,
+        default: false,
         efforts: CODEX_ULTRA_EFFORTS,
         default_effort: Some("medium"),
     },
@@ -1112,9 +1112,9 @@ mod tests {
     #[test]
     fn codex_variants_are_catalogued_with_keyed_efforts() {
         let models = Provider::Codex.models();
-        // Sol is the default codex model.
+        // The current Sol is the default codex model.
         let default_model = models.iter().find(|m| m.default).unwrap();
-        assert_eq!(default_model.id, "gpt-5.6-sol");
+        assert_eq!(default_model.id, "gpt-6.2-sol");
         assert_eq!(models.iter().filter(|m| m.default).count(), 1);
         for slug in [
             "gpt-6.3-astra",
